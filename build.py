@@ -12,7 +12,8 @@ def page(path,title,body,desc):
  file=root/path/'index.html';file.parent.mkdir(exist_ok=True,parents=True)
  url=base+'/'+(path+'/' if path else '')
  urls.append(url)
- file.write_text(f'''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} | Débarras Local</title><meta name="description" content="{esc(desc)}"><link rel="stylesheet" href="/style.css"><body><header><nav><a class="brand" href="/"><span>◆</span> Débarras <em>Local</em></a><a href="/#zones">Départements</a><a href="/guide/">Conseils</a><a class="outline" href="/contact/">Inscrire mon entreprise ↗</a></nav></header><main>{body}</main><footer><nav><b>Débarras Local</b><a href="/contact/">Contact et corrections</a><a href="/infos/">À propos et mentions légales</a><a href="/infos/#vie">Confidentialité</a></nav></footer></body></html>''')
+ verification = '<meta name="google-site-verification" content="8Eum5sM8CKG_pU2vkQdgZWC1FIMhZrVIEEI3VE8otf8" />' if path == '' else ''
+ file.write_text(f'''<!doctype html><html lang="fr"><head><meta charset="utf-8">{verification}<meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} | Débarras Local</title><meta name="description" content="{esc(desc)}"><link rel="stylesheet" href="/style.css"></head><body><header><nav><a class="brand" href="/"><span>◆</span> Débarras <em>Local</em></a><a href="/#zones">Départements</a><a href="/guide/">Conseils</a><a class="outline" href="/contact/">Inscrire mon entreprise ↗</a></nav></header><main>{body}</main><footer><nav><b>Débarras Local</b><a href="/contact/">Contact et corrections</a><a href="/infos/">À propos et mentions légales</a><a href="/infos/#vie">Confidentialité</a></nav></footer></body></html>''')
 by=collections.defaultdict(list)
 cities=collections.defaultdict(list)
 for i,(n,c,z,d,a) in D.items():
