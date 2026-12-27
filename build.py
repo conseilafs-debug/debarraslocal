@@ -1,6 +1,11 @@
 import json,re,unicodedata,html,collections,pathlib
 from urllib.parse import quote
 D=json.load(open('data.json'))
+D.update(json.load(open('enseignes.json')))
+for record in D.values():
+ if record[2]=='72150' and record[1].replace(' ','-')=='Saint-Georges-De-La-Couee':record[1]='Saint-Georges-de-la-Couée'
+contacts={"509046066":["https://www.eco-debarras.fr/mentions-legales","06 12 95 05 98"],"853118727":["https://francedebarras.pro/mentions-legales/","06 09 20 86 54"],"898905468":["https://www.debarrasrhonealpes.fr/mentions-legales-politique-de-confidentialite","06 25 83 08 28"],"918267618":["https://breizh-clean-debarras.fr/mentions-legales","07 63 70 43 00"],"942781634":["https://www.debarras-du-golfe.fr/mentions-legales","06 58 68 88 19"],"950870337":["https://www.alsace-debarras-67.fr/mentions-legales","06 47 71 10 77"],"980512065":["https://abnkdebarras.com/mentions-legales","06 32 76 41 05"],"981510548":["https://www.grandouestdebarras.fr/mentions-legales/","07 81 61 56 41"]}
+def badge(i):return 'Téléphone disponible · ' if i in contacts or i=='904671658' else ''
 removed={i:v for i,v in D.items() if v[-1] in {'01.47Z','68.20B','93.29Z','47.82Z','82.30Z'}}
 D={i:v for i,v in D.items() if i not in removed}
 activities=dict(line.split(' ',1) for line in """38.11Z Collecte de déchets non dangereux
@@ -48,7 +53,7 @@ for i,(n,c,z,d,a) in D.items():
 def city(d,c):return 'ville/'+d+'-'+re.sub('[^a-z0-9]+','-',unicodedata.normalize('NFD',c.lower()).encode('ascii','ignore').decode())
 def card(i):
  n,c,z,d,a=D[i]
- return f'<a class="card" href="/entreprise/{i}/"><small>{z} · {esc(c)}</small><b>{esc(n)}</b><span>{activity(i)}</span><strong>Voir la fiche →</strong></a>'
+ return f'<a class="card" href="/entreprise/{i}/"><small>{z} · {esc(c)}</small><b>{esc(n)}</b><span>{badge(i)}{activity(i)}</span><strong>Voir la fiche →</strong></a>'
 def grid(ids):return '<div class="grid">'+''.join(map(card,sorted(ids,key=lambda i:D[i][0])))+'</div>'
 def link(d):return f'<a href="/departement/{d}/">{dep[d]} ({d})</a>'
 redirects=set()
@@ -65,37 +70,50 @@ def related(ids,skip):
 for i,(n,c,z,d,a) in D.items():
  n=esc(n)
  direct='<p><a class="btn" href="tel:+33321703318">Appeler le 03 21 70 33 18</a> <a class="outline" href="mailto:contact@mercidebarras.fr">Écrire par e-mail</a> <a href="https://mercidebarras.fr/">Site de Merci Débarras ↗</a></p>' if i=='904671658' else ''
+ if i in contacts:
+  source,phone=contacts[i]
+  site=source.split('/')[2]
+  direct=f'<p><a class="btn" href="tel:+33{phone.replace(" ","")[1:]}">Appeler le {phone}</a> <a class="outline" href="https://{site}/">Site professionnel ↗</a></p><p>Numéro publié par le professionnel · <a href="{source}">Source et mentions légales</a></p>'
  page('entreprise/'+i,n+' à '+esc(c),f'''<article>{link(d)} / <a href="/{city(d,c)}/">{esc(c)}</a><h1>{n}</h1><p>Siège social · {z} {esc(c)}</p>{direct}<section><b>SIREN {i}</b> · {activity(i)} · Code APE {a or 'non renseignée'}<p>Structure active lors du relevé. Confirmez que cette structure propose le débarras recherché. La commune du siège ne garantit pas une intervention à votre adresse.</p><a class="btn" href="https://annuaire-entreprises.data.gouv.fr/entreprise/{i}">Fiche officielle ↗</a> <a class="outline" href="https://www.google.com/search?q={quote(html.unescape(n)+' '+c+' '+i+' téléphone')}">Rechercher le téléphone ↗</a></section><h2>Avant de demander un devis</h2><p>Précisez le volume, les étages et les objets à conserver. Confirmez les prestations et la zone desservie avec la société.</p><a class="btn" href="/guide/?siren={i}">Préparer ma demande →</a> · <a href="/contact/?siren={i}">Corriger cette fiche</a>{related(by[d],{i})}</article>''',f'{html.unescape(n)} à {c} ({z}). Consultez le SIREN, le code activité et la fiche officielle.')
+def local(ids):
+ counts=collections.Counter(activity(j) for j in ids)
+ labels=''.join(f'<li>{esc(label)} · {total}</li>' for label,total in counts.most_common())
+ phones=[j for j in ids if badge(j)]
+ links=''.join(f'<li><a href="/entreprise/{j}/">{esc(D[j][0])} · {esc(D[j][1])}</a></li>' for j in phones)
+ block='<h2>Fiches avec téléphone</h2><ul>'+links+'</ul>' if links else ''
+ return f'<section><b>Activités déclarées au registre</b><ul>{labels}</ul><p>Ces activités ne précisent pas si le professionnel vide un logement entier. Confirmez le tri, le transport et la reprise des meubles avant la visite.</p><a href="/guide/">Préparer une demande de devis →</a>{block}</section>'
 for d,ids in by.items():
- page('departement/'+d,'Débarras · '+dep[d],f'<article><a href="/#zones">← Départements</a><h1>Débarras · {dep[d]} ({d})</h1><p>{len(ids)} fiche(s) dans {sum(k==d for k,c in cities)} commune(s). Choisissez une commune.</p><div class="towns">'+''.join(f'<a href="/{city(d,c)}/">{esc(c)} ({len(cities[d,c])})</a>' for k,c in sorted(cities) if k==d)+'</div>'+grid(ids)+'</article>','Annuaire des entreprises de débarras par commune · '+dep[d])
+ page('departement/'+d,'Débarras · '+dep[d],f'<article><a href="/#zones">← Départements</a><h1>Débarras · {dep[d]} ({d})</h1><p>{len(ids)} fiche(s) dans {sum(k==d for k,c in cities)} commune(s). Choisissez une commune pour consulter les activités et préparer votre demande.</p><div class="towns">'+''.join(f'<a href="/{city(d,c)}/">{esc(c)} ({len(cities[d,c])})</a>' for k,c in sorted(cities) if k==d)+'</div>'+local(ids)+'<h2>Toutes les fiches</h2>'+grid(ids)+'</article>','Annuaire des entreprises de débarras par commune · '+dep[d])
 for (d,c),ids in cities.items():
- page(city(d,c),'Débarras à '+esc(c)+' ('+d+')',f'<article>{link(d)}<h1>Débarras à {esc(c)}</h1><p>Sièges enregistrés dans la commune. Pour élargir la recherche, consultez le département.</p>'+grid(ids)+related(by[d],set(ids))+'</article>',f'Entreprises de débarras à {c}, {dep[d]}. Fiches et liens officiels.')
+ page(city(d,c),'Débarras à '+esc(c)+' ('+d+')',f'<article>{link(d)}<h1>Débarras à {esc(c)}</h1><p>{len(ids)} fiche(s) pour le secteur postal {", ".join(sorted(set(D[j][2] for j in ids)))}. La recherche porte sur le siège. Confirmez le lieu d’intervention avec chaque professionnel.</p>'+grid(ids)+f'<h2>Élargir la recherche</h2><p>Le département compte {len(by[d])} fiche(s) au total. Vérifiez le coût du déplacement jusqu’à {esc(c)} en indiquant le code postal et les possibilités de stationnement.</p><a href="/departement/{d}/">Voir le département · {dep[d]} →</a>'+related(by[d],set(ids))+'</article>',f'Entreprises de débarras à {c}, {dep[d]}. Fiches et liens officiels.')
 import shutil
 for name in ['style.css','camion.svg']:shutil.copy(name,root)
 zones=''.join(f'<a href="/departement/{d}/"><small>{d}</small> {dep[d]} <span>{len(by[d])} →</span></a>' for d in sorted(by))
-rows=[[i,n,c,z,d,dep[d],activity(i)] for i,(n,c,z,d,a) in sorted(D.items(),key=lambda x:x[1][0])]
+rows=[[i,n,c,z,d,dep[d],badge(i)+activity(i)] for i,(n,c,z,d,a) in sorted(D.items(),key=lambda x:x[1][0])]
 payload=json.dumps(rows,ensure_ascii=False).replace('<',r'\u003c')
 page('','Annuaire des entreprises de débarras en France',f'''<div class="hero"><div><small>● &nbsp; ANNUAIRE FRANCE</small><h1>Un débarras <em>près de chez vous ?</em></h1><p>Comparez les activités de {len(D)} structures dans {len(by)} départements et préparez votre demande de devis.</p></div><img src="/camion.svg" alt=""><form role="search"><input type="search" aria-label="Commune, code postal, département ou entreprise" placeholder="Ville, code postal, département…" id="q"><button>Rechercher →</button></form><div class="quick">Accès rapide <a href="/departement/75/">Paris</a><a href="/departement/69/">Rhône</a><a href="/departement/62/">Pas-de-Calais</a></div></div><aside><div><b>Besoin d’un devis ?</b><br>Préparez un message à envoyer aux professionnels de votre choix.</div><a class="btn" href="/guide/">Rédiger ma demande →</a></aside>
+<p><label><input id="phone" type="checkbox" style="width:auto"> Afficher uniquement les fiches avec téléphone</label></p>
 <div id="results" hidden><h2 aria-live="polite" id="count"></h2><p>Recherche par siège social · <a href="/">Tout afficher</a></p><p id="wider"></p><div class="grid" id="list"></div></div>
 <div id="zones"><small>EXPLORER LA FRANCE</small><h2>Par département</h2><p>Nombre de structures recensées par département du siège. La couverture est partielle. <a href="/infos/">Méthode de sélection</a></p><div class="zones">{zones}</div></div>
 <script>
 const data={payload};
 const get=id=>document.getElementById(id),q=get('q'),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 function search(){{
-let key=norm(q.value),exact=data.some(r=>norm(r[2])===key||norm(r[5])===key);
-let matches=data.filter(([i,n,c,z,d,l])=>/^[0-9]+$/.test(key)?z.startsWith(key)||d===key||i===key:exact?[c,l].some(v=>norm(v)===key):[n,c,l].some(v=>norm(v).includes(key)));
+let only=get('phone').checked,key=norm(q.value),exact=data.some(r=>norm(r[2])===key||norm(r[5])===key);
+let matches=data.filter(([i,n,c,z,d,l])=>/^(?:[0-9]+|2[ab])$/.test(key)?z.startsWith(key)||norm(d)===key||i===key:exact?[c,l].some(v=>norm(v)===key):[n,c,l].some(v=>norm(v).includes(key)));
 get('wider').replaceChildren();
 if(!matches.length&&/^[0-9]{{5}}$/.test(key)){{
 let row=data.find(r=>key.startsWith(r[4]));
 if(row){{let link=document.createElement('a');link.href='/departement/'+row[4]+'/';link.textContent='Voir les autres communes · '+row[5]+' →';get('wider').append(link)}}
 }}
-get('results').hidden=!key;get('zones').hidden=!!key;get('list').replaceChildren();
-get('count').textContent=matches.length?matches.length+' résultat'+(matches.length>1?'s':''):'Aucun siège trouvé. Essayez le département.';
-if(key)for(let [i,n,c,z,d,l,act] of matches){{
+if(only)matches=matches.filter(r=>r[6].startsWith('Téléphone'));
+get('results').hidden=!key&&!only;get('zones').hidden=!!key||only;get('list').replaceChildren();
+get('count').textContent=matches.length?matches.length+' résultat'+(matches.length>1?'s':''):only?'Aucun téléphone publié ici. Décochez le filtre pour voir toutes les fiches.':'Aucun siège trouvé. Essayez le département.';
+if(key||only)for(let [i,n,c,z,d,l,act] of matches){{
 let el=document.createElement('a');el.className='card';el.href='/entreprise/'+i+'/';el.innerHTML='<small></small><b></b><span></span><strong>Voir la fiche →</strong>';el.firstChild.textContent=z+' · '+c;el.children[1].textContent=n;el.children[2].textContent=act;get('list').append(el)
 }}
 }}
-q.oninput=()=>{{search();history.replaceState(null,'',q.value?'/?q='+encodeURIComponent(q.value):'/')}};q.value=new URLSearchParams(location.search).get('q')||'';q.form.onsubmit=e=>{{e.preventDefault();search();get(norm(q.value)?'results':'zones').scrollIntoView()}};window.onpageshow=search
+get('phone').onchange=search;q.oninput=()=>{{search();history.replaceState(null,'',q.value?'/?q='+encodeURIComponent(q.value):'/')}};q.value=new URLSearchParams(location.search).get('q')||'';q.form.onsubmit=e=>{{e.preventDefault();search();get(norm(q.value)||get('phone').checked?'results':'zones').scrollIntoView()}};window.onpageshow=search
 </script>''','Trouvez une société de débarras en France par ville, code postal ou département. Consultez les fiches et les données officielles.')
 builder="""<section class="builder"><h2>Votre demande en quelques lignes</h2><p id="pro"></p><form id="draft">
 <label>Commune et code postal<input required maxlength="90" placeholder="Ex. Berck, 62600"></label>
@@ -120,7 +138,8 @@ document.querySelector('#copy').onclick=async()=>{try{await navigator.clipboard.
 </script>""".replace('COMPANIES',json.dumps({k:v[0] for k,v in D.items()}).replace('<',r'\u003c'))
 page('guide','Comment préparer un devis de débarras','''<article><small>GUIDE PRATIQUE</small><h1>Préparer un devis de débarras</h1>'''+builder+'''<h2>1. Faites le tour des pièces</h2><p>Photographiez chaque pièce depuis la porte puis depuis l’angle opposé. Comptez à part les gros meubles, les appareils et les cartons. Pensez à la cave et aux combles. Marquez les objets à garder avant la visite.</p><h2>2. Décrivez le trajet jusqu’au camion</h2><p>Indiquez les marches, la taille de l’ascenseur, la distance de stationnement et les meubles à démonter. Un canapé au quatrième étage sans ascenseur demande plus de manutention que le même canapé dans un garage.</p><h2>3. Comparez les mêmes prestations</h2><p>Demandez deux devis détaillant la main-d’œuvre, le transport, le tri, les frais de dépôt et le nettoyage final. Faites préciser la valeur de reprise des objets. Pour une prestation de 850 € avec 200 € de reprise, le solde attendu est de 650 € si tout est inclus.</p><section><b>Message à adapter</b><p>Bonjour, je souhaite vider un logement de … pièces à … avant le … . Il se situe au … étage avec / sans ascenseur. Voici les photos et la liste des objets à conserver. Pouvez-vous confirmer votre disponibilité et préciser le prix total après reprise, nettoyage compris ?</p></section><a href="/">Rechercher une société →</a></article>''','Estimer le volume à débarrasser, préciser les accès et comparer les offres avec un modèle de demande de devis.')
 page('contact','Inscription et correction','''<article><h1>Contacter Débarras Local</h1><p>Pour proposer une entreprise ou corriger une fiche, indiquez sa raison sociale, son SIREN, la commune et les informations à vérifier. Pour demander un retrait, précisez simplement la fiche concernée.</p><a class="btn" href="mailto:conseil.afs@gmail.com?subject=Debarras%20Local">Écrire à conseil.afs@gmail.com ↗</a><p>Votre messagerie s’ouvrira. Chaque demande fait l’objet d’un examen manuel. Pour un devis, contactez directement le professionnel.</p><script>const s=new URLSearchParams(location.search).get('siren');if(/^[0-9]{9}$/.test(s))document.querySelector('article .btn').href+='%20-%20Fiche%20'+s</script></article>''','Demander une inscription, une mise à jour ou un retrait de fiche.')
-page('infos','Méthode et mentions légales','''<article><h1>À propos de l’annuaire</h1><p>Source du relevé du 27 décembre 2026 — <a href="https://recherche-entreprises.api.gouv.fr/search?q=debarras">API Recherche d’entreprises</a>, données Sirene de l’Insee, Licence Ouverte 2.0. Une fiche par SIREN, structures actives à diffusion publique dont la dénomination contient « débarras », hors entrepreneurs individuels et certaines activités éloignées du débarras (élevage, immobilier, textile sur marché, loisirs et événementiel). Les listes locales suivent l’ordre alphabétique des sociétés.</p><p>La sélection est partielle. Le nom commercialement évocateur ne garantit ni les prestations proposées ni leur qualité. Vérifiez la situation actuelle sur la fiche officielle. Aucun avis ni classement payant.</p><h2>Mentions légales</h2><p>Éditeur et directeur de publication — Philippe Lesieur EI, Conseil.afs, SIREN 105 858 328. 2 résidence Pierre Jacques, rue des Chardonnerets, 62600 Groffliers, France. 07 82 09 02 33 · conseil.afs@gmail.com</p><p>Hébergement — Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis · <a href="https://www.cloudflare.com/">Cloudflare</a>.</p><h2 id="vie">Confidentialité</h2><p>La recherche se déroule dans votre navigateur. L’annuaire ne place aucun cookie publicitaire. L’hébergeur peut traiter les données techniques de connexion. Les liens externes ouvrent des services soumis à leurs propres politiques. Les courriels sont utilisés par l’éditeur pour le suivi des demandes et conservés le temps de leur traitement.</p><a href="/contact/">Accès, correction, opposition ou retrait</a> · <a href="https://www.cnil.fr/">CNIL</a></article>''','Sources publiques, sélection des sociétés, éditeur et confidentialité.')
+page('infos','Méthode et mentions légales','''<article><h1>À propos de l’annuaire</h1><p>Source du relevé du 27 décembre 2026 — <a href="https://recherche-entreprises.api.gouv.fr/search?q=debarras">API Recherche d’entreprises</a>, données Sirene de l’Insee, Licence Ouverte 2.0. Une fiche par SIREN, structures actives à diffusion publique dont la dénomination, l’enseigne ou le nom commercial contient « débarras ». Certains entrepreneurs individuels sont inclus sous leur enseigne publique. Les téléphones proviennent des sites des professionnels après rapprochement du SIREN. Sont exclues certaines activités éloignées du débarras (élevage, immobilier, textile sur marché, loisirs et événementiel). Les listes locales suivent l’ordre alphabétique des sociétés.</p><p>La sélection est partielle. Le nom commercialement évocateur ne garantit ni les prestations proposées ni leur qualité. Vérifiez la situation actuelle sur la fiche officielle. Aucun avis ni classement payant.</p><h2>Mentions légales</h2><p>Éditeur et directeur de publication — Philippe Lesieur EI, Conseil.afs, SIREN 105 858 328. 2 résidence Pierre Jacques, rue des Chardonnerets, 62600 Groffliers, France. 07 82 09 02 33 · conseil.afs@gmail.com</p><p>Hébergement — Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, États-Unis · <a href="https://www.cloudflare.com/">Cloudflare</a>.</p><h2 id="vie">Confidentialité</h2><p>La recherche se déroule dans votre navigateur. L’annuaire ne place aucun cookie publicitaire. L’hébergeur peut traiter les données techniques de connexion. Les liens externes ouvrent des services soumis à leurs propres politiques. Les courriels sont utilisés par l’éditeur pour le suivi des demandes et conservés le temps de leur traitement.</p><a href="/contact/">Accès, correction, opposition ou retrait</a> · <a href="https://www.cnil.fr/">CNIL</a></article>''','Sources publiques, sélection des sociétés, éditeur et confidentialité.')
 (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+u+'</loc></url>' for u in urls)+'</urlset>')
 (root/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml')
+assert len(urls)==len(set(urls)), 'Doublon dans le sitemap'
 print(len(urls))
