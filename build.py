@@ -42,7 +42,7 @@ base='https://debarraslocal.pages.dev'
 urls=[]
 esc=html.escape
 import os
-publisher=os.getenv('ADSENSE_PUBLISHER','').strip()
+publisher=os.getenv('ADSENSE_PUBLISHER','pub-5659973855434440').strip()
 if publisher and not re.fullmatch(r'pub-[0-9]{16}',publisher):
  raise ValueError('ADSENSE_PUBLISHER doit être au format pub- suivi de 16 chiffres')
 ads_file=root/'ads.txt'
