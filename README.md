@@ -22,9 +22,9 @@ Les enseignes complémentaires se trouvent dans enseignes.json. Vérifier la dif
 
 ## Préparation AdSense
 
-Sans variable, aucun fichier ads.txt ni balise publicitaire ne sont générés. Les six guides contiennent chacun un emplacement masqué en fin de contenu. Aucun script publicitaire ne se charge.
+Le compte éditeur par défaut est configuré dans build.py. Une variable ADSENSE_PUBLISHER explicitement vide désactive la génération de la balise et du fichier ads.txt. Les six guides contiennent chacun un emplacement masqué en fin de contenu. Aucun script publicitaire ne se charge.
 
-Pour un compte AdSense direct, vérifier la ligne fournie par Google puis définir ADSENSE_PUBLISHER au format pub- suivi de 16 chiffres dans Cloudflare Pages et reconstruire. La variable génère ads.txt et la balise de vérification sur l’accueil. Elle ne déclenche aucune diffusion.
+Pour changer de compte AdSense direct, vérifier la ligne fournie par Google puis définir ADSENSE_PUBLISHER au format pub- suivi de 16 chiffres dans Cloudflare Pages et reconstruire. La variable génère ads.txt et la balise de vérification sur l’accueil. Elle ne déclenche aucune diffusion.
 
 Avant diffusion, confirmer l’approbation du site, configurer la gestion du consentement avec une CMP certifiée Google, adapter les informations de confidentialité et prévoir le retrait du consentement. Intégrer ensuite un bloc responsive identifié comme publicité dans editorial_slot avec le code du compte et tester son comportement mobile et après refus.
 
